@@ -257,3 +257,10 @@ do $$ begin
 exception when duplicate_object then null;
 end $$;
 alter table public.messages replica identity full;
+
+revoke all on function public.is_blocked_between(uuid,uuid) from public, anon;
+revoke all on function public.is_conversation_member(uuid,uuid) from public, anon;
+revoke all on function public.are_friends(uuid,uuid) from public, anon;
+grant execute on function public.is_blocked_between(uuid,uuid) to authenticated;
+grant execute on function public.is_conversation_member(uuid,uuid) to authenticated;
+grant execute on function public.are_friends(uuid,uuid) to authenticated;
