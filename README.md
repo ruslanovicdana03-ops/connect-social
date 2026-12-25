@@ -20,3 +20,18 @@ Before launch, add secure authentication, age-appropriate separation, child safe
 ## Publish
 
 The included GitHub Actions workflow deploys the repository root to GitHub Pages. In GitHub, open **Settings → Pages** and select **GitHub Actions** as the build and deployment source.
+
+
+## Supabase setup
+
+1. Create a Supabase project.
+2. Open **SQL Editor** and run the complete `supabase/schema.sql` file.
+3. Copy the project's **Project URL** and **anon/public key** from Project Settings → API.
+4. Put those two public values into `supabase-config.js`.
+5. Never put a `service_role` key or database password in this repository or browser code.
+6. Enable email authentication in Supabase Authentication settings and configure the allowed site URL / redirect URL for your deployed GitHub Pages site.
+7. In Database → Replication, confirm `public.messages` is enabled for Realtime if live message updates do not appear.
+
+The browser client uses only the anon/public key. Row Level Security is enabled on every application table. Accounts in this version are restricted to the 13–17 age group; the age group is self-declared and is not identity or age verification. Reports are stored for moderator review; an authorized adult moderator/admin workflow still needs to be established before opening the service to real users.
+
+The frontend is static and cannot securely perform moderator/admin actions. Do not expose a service-role key in `supabase-config.js`.
