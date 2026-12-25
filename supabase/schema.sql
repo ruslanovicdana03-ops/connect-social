@@ -86,7 +86,7 @@ $$;
 
 create or replace function public.are_friends(a uuid, b uuid)
 returns boolean language sql stable security definer set search_path = public
-as $$
+as $
   select exists (
     select 1 from public.friend_requests
     where sender_id = a and receiver_id = b and status = 'accepted'
@@ -94,7 +94,18 @@ as $$
     select 1 from public.friend_requests
     where sender_id = b and receiver_id = a and status = 'accepted'
   );
-$$;
+$;
+
+create or replace function public.conversation_is_blocked(cid uuid, uid uuid default auth.uid())
+returns boolean language sql stable security definer set search_path = public
+as $
+  select exists (
+    select 1 from public.conversation_members cm
+    where cm.conversation_id = cid
+      and cm.user_id <> uid
+      and public.is_blocked_between(uid,cm.user_id)
+  );
+$;
 
 create or replace function public.start_private_chat(target_user uuid)
 returns uuid
@@ -220,21 +231,12 @@ using (public.is_conversation_member(conversation_id));
 
 drop policy if exists "members read messages" on public.messages;
 create policy "members read messages" on public.messages for select to authenticated
-using (public.is_conversation_member(conversation_id) and not exists (
-  select 1 from public.conversation_members cm
-  where cm.conversation_id = messages.conversation_id
-    and public.is_blocked_between(auth.uid(),cm.user_id)
-));
+using (public.is_conversation_member(conversation_id) and not public.conversation_is_blocked(conversation_id,auth.uid()));
 
 drop policy if exists "members send messages" on public.messages;
 create policy "members send messages" on public.messages for insert to authenticated
 with check (sender_id = auth.uid() and public.is_conversation_member(conversation_id)
-  and not exists (
-    select 1 from public.conversation_members cm
-    where cm.conversation_id = messages.conversation_id
-      and cm.user_id <> auth.uid()
-      and public.is_blocked_between(auth.uid(),cm.user_id)
-  ));
+  and not public.conversation_is_blocked(conversation_id,auth.uid()));
 
 drop policy if exists "reporter create report" on public.reports;
 create policy "reporter create report" on public.reports for insert to authenticated
@@ -264,3 +266,6 @@ revoke all on function public.are_friends(uuid,uuid) from public, anon;
 grant execute on function public.is_blocked_between(uuid,uuid) to authenticated;
 grant execute on function public.is_conversation_member(uuid,uuid) to authenticated;
 grant execute on function public.are_friends(uuid,uuid) to authenticated;
+
+revoke all on function public.conversation_is_blocked(uuid,uuid) from public, anon;
+grant execute on function public.conversation_is_blocked(uuid,uuid) to authenticated;
