@@ -86,7 +86,7 @@ $$;
 
 create or replace function public.are_friends(a uuid, b uuid)
 returns boolean language sql stable security definer set search_path = public
-as $
+as $$
   select exists (
     select 1 from public.friend_requests
     where sender_id = a and receiver_id = b and status = 'accepted'
@@ -94,18 +94,18 @@ as $
     select 1 from public.friend_requests
     where sender_id = b and receiver_id = a and status = 'accepted'
   );
-$;
+$$;
 
 create or replace function public.conversation_is_blocked(cid uuid, uid uuid default auth.uid())
 returns boolean language sql stable security definer set search_path = public
-as $
+as $$
   select exists (
     select 1 from public.conversation_members cm
     where cm.conversation_id = cid
       and cm.user_id <> uid
       and public.is_blocked_between(uid,cm.user_id)
   );
-$;
+$$;
 
 create or replace function public.start_private_chat(target_user uuid)
 returns uuid
@@ -251,6 +251,7 @@ grant select, insert, update on public.friend_requests to authenticated;
 grant select on public.conversations to authenticated;
 grant select on public.conversation_members to authenticated;
 grant select, insert on public.messages to authenticated;
+revoke all on function public.start_private_chat(uuid) from public, anon;
 grant execute on function public.start_private_chat(uuid) to authenticated;
 
 -- Enable realtime delivery for new chat messages.
