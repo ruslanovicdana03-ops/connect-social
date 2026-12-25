@@ -238,7 +238,7 @@ with check (sender_id = auth.uid() and public.is_conversation_member(conversatio
 
 drop policy if exists "reporter create report" on public.reports;
 create policy "reporter create report" on public.reports for insert to authenticated
-with check (reporter_id = auth.uid() and reported_user_id <> auth.uid());
+with check (reporter_id = auth.uid() and reported_user_id <> auth.uid() and status = 'open');
 
 -- Reports are intentionally not readable by regular users. Review them only from a trusted admin workflow.
 revoke all on public.reports from anon, authenticated;
