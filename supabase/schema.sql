@@ -250,3 +250,10 @@ grant select on public.conversations to authenticated;
 grant select on public.conversation_members to authenticated;
 grant select, insert on public.messages to authenticated;
 grant execute on function public.start_private_chat(uuid) to authenticated;
+
+-- Enable realtime delivery for new chat messages.
+do $$ begin
+  alter publication supabase_realtime add table public.messages;
+exception when duplicate_object then null;
+end $$;
+alter table public.messages replica identity full;
