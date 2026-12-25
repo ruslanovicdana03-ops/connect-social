@@ -28,6 +28,24 @@ button,input,select{font:inherit}button{cursor:pointer}.shell{max-width:1180px;m
 <div class="side-note">CONNECT помогает находить друзей по интересам. Общение доступно только внутри соответствующей возрастной группы.</div>
 </aside>
 <main class="main">
+<section id="backendAuth" class="panel hidden">
+  <div class="eyebrow">CONNECT · SECURE ACCOUNT</div><h2>Вход в настоящую сеть</h2>
+  <p class="sub">Регистрация доступна для пользователей 13–17 лет. Используй ник, не настоящее имя. Не передавай пароль никому.</p>
+  <div class="game-grid">
+    <form id="backendLogin" class="form-grid"><h3>Войти</h3><div class="field"><label>Email</label><input id="loginEmail" type="email" required autocomplete="email"></div><div class="field"><label>Пароль</label><input id="loginPassword" type="password" required autocomplete="current-password"></div><button class="btn">Войти</button></form>
+    <form id="backendSignup" class="form-grid"><h3>Создать аккаунт</h3><div class="field"><label>Ник (не настоящее имя)</label><input id="signupNickname" maxlength="20" required></div><div class="field"><label>Email</label><input id="signupEmail" type="email" required autocomplete="email"></div><div class="field"><label>Пароль (минимум 8 символов)</label><input id="signupPassword" type="password" minlength="8" required autocomplete="new-password"></div><button class="btn">Зарегистрироваться</button></form>
+  </div>
+  <div class="notice">Не указывай адрес, школу, телефон или геолокацию. Общение только с подтверждёнными друзьями внутри одной возрастной группы. Это не заменяет проверку возраста и работу модератора.</div>
+</section>
+<section id="backendApp" class="panel hidden">
+  <div class="row" style="justify-content:space-between;align-items:center"><div><h2 style="margin:0">Твой аккаунт</h2><p class="sub" id="backendMe"></p></div><button class="btn secondary small" id="backendLogout">Выйти</button></div>
+  <div class="section-head"><div><h2>Пользователи</h2><p>Только аккаунты группы 13–17</p></div></div><div id="backendPeople" class="cards"></div>
+  <div class="section-head"><div><h2>Заявки в друзья</h2></div></div><div id="backendRequests" class="cards"></div>
+  <div class="section-head"><div><h2>Личные чаты</h2></div></div><div id="backendChats" class="cards"></div>
+  <div id="backendChat" class="panel hidden"><h3 id="backendChatTitle">Чат</h3><div id="backendChatMessages"></div><form id="backendMessageForm" class="filters"><input id="backendMessageText" class="search" maxlength="2000" placeholder="Сообщение…" required><button class="btn small">Отправить</button></form></div>
+</section>
+<div id="backendStatus" class="notice">Подключение к Supabase…</div>
+
 <section id="page-home">
 <div class="hero"><div class="eyebrow">ТВОЁ СООБЩЕСТВО НАЧИНАЕТСЯ ЗДЕСЬ</div><h1>Меньше одиночного скролла. Больше общих интересов.</h1><p>Находи людей, которым нравятся те же игры, музыка и идеи. Начни с безопасного пространства своей возрастной группы.</p><div class="hero-actions"><button class="btn" data-go="discover">Найти друзей →</button><button class="btn secondary" data-go="profile">Настроить профиль</button></div></div>
 <div class="notice">Это демонстрационная версия: профили вымышленные, заявки сохраняются только в этом браузере. Реальные аккаунты и сообщения появятся после подключения защищённого сервера и модерации.</div>
@@ -104,4 +122,4 @@ renderCommunities();
 $("postForm").addEventListener("submit",e=>{e.preventDefault();const v=$("postInput").value.trim();if(!v)return;if(/(?:https?:\/\/|www\.|@|\b\d{7,}\b)/i.test(v)){toast("Не публикуй ссылки, контакты или номера телефонов.");return}posts.unshift({author:profile.name||"Участник",text:v});posts=posts.slice(0,30);localStorage.setItem("connectDemoPosts",JSON.stringify(posts));$("postInput").value="";renderCommunities();toast("Пост сохранён только в этом браузере.")});
 startMemory();startTtt();startGuess();newMath();
 </script>
-</body></html>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="supabase-app.js"></script></body></html>
