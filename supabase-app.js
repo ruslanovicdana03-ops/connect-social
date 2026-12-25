@@ -16,6 +16,7 @@
   const msg=t=>{status.textContent=t};
   let me=null, profile=null, currentChat=null, chatChannel=null;
   const group="13-17";
+  authBox.classList.remove("hidden"); appBox.classList.add("hidden");
   async function loadProfile(){
     const {data,error}=await client.from("profiles").select("*").eq("id",me.id).single();
     if(error){msg("Не удалось загрузить профиль: "+error.message);return}
