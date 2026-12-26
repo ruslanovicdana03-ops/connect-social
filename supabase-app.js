@@ -30,9 +30,12 @@
     await Promise.all([loadPeople(),loadRequests(),loadChats()]);
   }
   async function loadPeople(){
-    const {data,error}=await client.from("profiles").select("id,nickname,bio,age_group").neq("id",me.id).order("created_at",{ascending:false}).limit(60);
+    const {data,error}=await client.from("profiles").select("id,nickname,bio,age_group").eq("age_group",profile.age_group).neq("id",me.id).order("created_at",{ascending:false}).limit(60);
     if(error){el("backendPeople").innerHTML='<div class="empty">'+esc(error.message)+'</div>';return}
-    el("backendPeople").innerHTML=(data||[]).map(p=>'<article class="card"><div class="person-pic">👤</div><div class="person-info"><h3>'+esc(p.nickname)+'</h3><p class="sub">'+esc(p.bio||"Пока без описания")+'</p><span class="tag">'+esc(ageLabels[p.age_group]||"Пользователь")+'</span><div class="card-actions"><button class="btn small" data-request="'+p.id+'">Добавить в друзья</button><button class="btn secondary small" data-block="'+p.id+'">Заблокировать</button><button class="btn secondary small" data-report="'+p.id+'">Пожаловаться</button></div></div></article>').join("")||'<div class="empty">В твоей возрастной группе пока нет других пользователей.</div>';
+    const {data:blocks}=await client.from("blocks").select("blocker_id,blocked_id").or("blocker_id.eq."+me.id+",blocked_id.eq."+me.id);
+    const hiddenIds=new Set((blocks||[]).flatMap(x=>[x.blocker_id,x.blocked_id]));
+    const visible=(data||[]).filter(p=>!hiddenIds.has(p.id));
+    el("backendPeople").innerHTML=visible.map(p=>'<article class="card"><div class="person-pic">👤</div><div class="person-info"><h3>'+esc(p.nickname)+'</h3><p class="sub">'+esc(p.bio||"Пока без описания")+'</p><span class="tag">'+esc(ageLabels[p.age_group]||"Пользователь")+'</span><div class="card-actions"><button class="btn small" data-request="'+p.id+'">Добавить в друзья</button><button class="btn secondary small" data-block="'+p.id+'">Заблокировать</button><button class="btn secondary small" data-report="'+p.id+'">Пожаловаться</button></div></div></article>').join("")||'<div class="empty">В твоей возрастной группе пока нет других пользователей.</div>';
   }
   async function loadRequests(){
     const {data,error}=await client.from("friend_requests").select("id,sender_id,recipient_id,status,created_at").or("sender_id.eq."+me.id+",recipient_id.eq."+me.id).order("created_at",{ascending:false});
@@ -105,6 +108,39 @@
       }
     }catch(err){msg(err.message||"Не удалось выполнить действие.")}
   });
+  const recoveryLink=document.createElement("button");
+  recoveryLink.type="button";recoveryLink.className="btn secondary small";recoveryLink.textContent="Забыли пароль?";
+  recoveryLink.style.marginTop="8px";loginForm.appendChild(recoveryLink);
+  const recoveryForm=document.createElement("form");
+  recoveryForm.className="form-grid hidden";recoveryForm.innerHTML='<h3>Восстановление пароля</h3><div class="field"><label for="recoveryEmail">Email аккаунта</label><input id="recoveryEmail" type="email" autocomplete="email" required></div><button class="btn" type="submit">Отправить ссылку</button><button class="btn secondary small" type="button" id="cancelRecovery">Назад ко входу</button>';
+  loginForm.insertAdjacentElement("afterend",recoveryForm);
+  recoveryLink.addEventListener("click",()=>{el("recoveryEmail").value=el("loginEmail").value.trim();loginForm.classList.add("hidden");recoveryForm.classList.remove("hidden");});
+  el("cancelRecovery").addEventListener("click",()=>{recoveryForm.classList.add("hidden");loginForm.classList.remove("hidden");});
+  recoveryForm.addEventListener("submit",async e=>{
+    e.preventDefault();const email=el("recoveryEmail").value.trim();const button=recoveryForm.querySelector('button[type="submit"]');
+    button.disabled=true;button.textContent="Отправляем…";
+    try{
+      const redirectTo=window.location.origin+window.location.pathname;
+      const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo});
+      if(error)throw error;
+      msg("Если аккаунт с таким email существует, Supabase отправит письмо для восстановления. Проверь входящие и папку «Спам».");
+    }catch(error){msg(authErrorText(error))}
+    finally{button.disabled=false;button.textContent="Отправить ссылку"}
+  });
+  const passwordForm=document.createElement("form");
+  passwordForm.className="form-grid hidden";passwordForm.innerHTML='<h3>Новый пароль</h3><div class="field"><label for="newPassword">Новый пароль (минимум 8 символов)</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required></div><button class="btn" type="submit">Сохранить пароль</button>';
+  authBox.appendChild(passwordForm);
+  passwordForm.addEventListener("submit",async e=>{
+    e.preventDefault();const password=el("newPassword").value;if(password.length<8){msg("Пароль должен быть не короче 8 символов.");return}
+    const button=passwordForm.querySelector("button");button.disabled=true;button.textContent="Сохраняем…";
+    try{const {error}=await client.auth.updateUser({password});if(error)throw error;passwordForm.classList.add("hidden");msg("Пароль обновлён. Теперь можно войти с новым паролем.");await client.auth.signOut();}
+    catch(error){msg(authErrorText(error))}
+    finally{button.disabled=false;button.textContent="Сохранить пароль"}
+  });
+  client.auth.onAuthStateChange((event,session)=>{
+    if(event==="PASSWORD_RECOVERY"){loginForm.classList.add("hidden");recoveryForm.classList.add("hidden");passwordForm.classList.remove("hidden");msg("Ссылка подтверждена. Установи новый пароль.");}
+    if(!session){me=null;profile=null;authBox.classList.remove("hidden");appBox.classList.add("hidden")}
+  });
   loginForm.addEventListener("submit",async e=>{
     e.preventDefault();
     const button=loginForm.querySelector('button[type="submit"],button:not([type])');
@@ -171,5 +207,4 @@
   const {data:{session},error}=await client.auth.getSession();
   if(error){msg("Ошибка сессии: "+error.message);return}
   if(session){me=session.user;await loadProfile()}else msg("Войди или создай аккаунт CONNECT.");
-  client.auth.onAuthStateChange((_event,session)=>{if(!session){me=null;profile=null;authBox.classList.remove("hidden");appBox.classList.add("hidden")}});
 })();
