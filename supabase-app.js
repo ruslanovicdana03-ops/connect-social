@@ -115,7 +115,16 @@
     if(nickname.length<2||nickname.length>20){msg("Ник должен содержать 2–20 символов.");return}
     if(password.length<8){msg("Пароль должен быть не короче 8 символов.");return}
     if(!Object.prototype.hasOwnProperty.call(ageLabels,age_group)){msg("Выбери возрастную группу.");return}
+    if(age_group==="under-13"){
+      msg("Регистрация CONNECT доступна только пользователям 13–17 лет. Если тебе меньше 13, не создавай аккаунт. Можно пользоваться демо-режимом без регистрации.");
+      status.scrollIntoView({behavior:"smooth",block:"center"});
+      return;
+    }
+    msg("Создаём аккаунт…");
+    const submitButton=signupForm.querySelector('button[type="submit"],button:not([type])');
+    if(submitButton){submitButton.disabled=true;submitButton.textContent="Создание…"}
     const {data,error}=await client.auth.signUp({email,password,options:{data:{nickname,age_group}}});
+    if(submitButton){submitButton.disabled=false;submitButton.textContent="Зарегистрироваться"}
     if(error){msg(error.message);return}
     if(data.session){me=data.user;await loadProfile()}else msg("Регистрация создана. Подтверди email, затем войди в аккаунт.");
   });
