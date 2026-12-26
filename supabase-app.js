@@ -106,8 +106,20 @@
     }catch(err){msg(err.message||"Не удалось выполнить действие.")}
   });
   loginForm.addEventListener("submit",async e=>{
-    e.preventDefault();const {data,error}=await client.auth.signInWithPassword({email:el("loginEmail").value.trim(),password:el("loginPassword").value});
-    if(error){msg(error.message);return}me=data.user;await loadProfile();
+    e.preventDefault();
+    const button=loginForm.querySelector('button[type="submit"],button:not([type])');
+    if(button?.disabled)return;
+    if(button){button.disabled=true;button.textContent="Входим…"}
+    try{
+      const {data,error}=await client.auth.signInWithPassword({email:el("loginEmail").value.trim(),password:el("loginPassword").value});
+      if(error){msg(authErrorText(error));return}
+      me=data.user;
+      await loadProfile();
+    }catch(error){
+      msg(authErrorText(error));
+    }finally{
+      if(button){button.disabled=false;button.textContent="Войти"}
+    }
   });
   function authErrorText(error){
     const code=error?.code||error?.name||"";
@@ -126,14 +138,9 @@
     if(submitButton?.disabled)return;
     const nickname=el("signupNickname").value.trim(),email=el("signupEmail").value.trim(),password=el("signupPassword").value,age_group=el("signupAgeGroup").value;
     if(nickname.length<2||nickname.length>20){msg("Ник должен содержать 2–20 символов.");return}
-    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){msg("Введи корректный адрес электронной почты.");return}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){msg("Введи корректный адрес электронной почты.");return}
     if(password.length<8){msg("Пароль должен быть не короче 8 символов.");return}
-    if(!Object.prototype.hasOwnProperty.call(ageLabels,age_group)){msg("Выбери возрастную группу.");return}
-    if(age_group==="under-13"){
-      msg("Регистрация CONNECT доступна только пользователям 13–17 лет. Если тебе меньше 13, не создавай аккаунт. Можно пользоваться демо-режимом без регистрации.");
-      status.scrollIntoView({behavior:"smooth",block:"center"});
-      return;
-    }
+    if(!["13-15","16-17"].includes(age_group)){msg("Регистрация доступна только для возрастных групп 13–15 и 16–17 лет. Укажи возраст честно.");return}
     if(submitButton){submitButton.disabled=true;submitButton.textContent="Создание…"}
     msg("Создаём аккаунт…");
     try{
