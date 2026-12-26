@@ -109,10 +109,24 @@
     e.preventDefault();const {data,error}=await client.auth.signInWithPassword({email:el("loginEmail").value.trim(),password:el("loginPassword").value});
     if(error){msg(error.message);return}me=data.user;await loadProfile();
   });
+  function authErrorText(error){
+    const code=error?.code||error?.name||"";
+    const raw=String(error?.message||"");
+    if(code==="user_already_exists"||/already registered|already exists/i.test(raw))return "Этот email уже зарегистрирован. Войди в аккаунт или используй восстановление пароля.";
+    if(code==="weak_password"||/password.*(weak|short)|weak password/i.test(raw))return "Пароль слишком простой. Используй не менее 8 символов.";
+    if(code==="invalid_email"||/invalid email/i.test(raw))return "Проверь адрес электронной почты.";
+    if(/rate limit|too many requests/i.test(raw))return "Слишком много попыток. Подожди немного и попробуй снова.";
+    if(/network|fetch failed|failed to fetch/i.test(raw))return "Не удалось связаться с сервером. Проверь интернет и попробуй снова.";
+    if(/email.*(confirm|confirmation)|signup.*disabled/i.test(raw))return "Регистрация или подтверждение email сейчас недоступны. Проверь настройки Supabase Auth.";
+    return raw||"Не удалось выполнить запрос. Попробуй ещё раз.";
+  }
   signupForm.addEventListener("submit",async e=>{
     e.preventDefault();
+    const submitButton=signupForm.querySelector('button[type="submit"],button:not([type])');
+    if(submitButton?.disabled)return;
     const nickname=el("signupNickname").value.trim(),email=el("signupEmail").value.trim(),password=el("signupPassword").value,age_group=el("signupAgeGroup").value;
     if(nickname.length<2||nickname.length>20){msg("Ник должен содержать 2–20 символов.");return}
+    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){msg("Введи корректный адрес электронной почты.");return}
     if(password.length<8){msg("Пароль должен быть не короче 8 символов.");return}
     if(!Object.prototype.hasOwnProperty.call(ageLabels,age_group)){msg("Выбери возрастную группу.");return}
     if(age_group==="under-13"){
@@ -120,13 +134,22 @@
       status.scrollIntoView({behavior:"smooth",block:"center"});
       return;
     }
-    msg("Создаём аккаунт…");
-    const submitButton=signupForm.querySelector('button[type="submit"],button:not([type])');
     if(submitButton){submitButton.disabled=true;submitButton.textContent="Создание…"}
-    const {data,error}=await client.auth.signUp({email,password,options:{data:{nickname,age_group}}});
-    if(submitButton){submitButton.disabled=false;submitButton.textContent="Зарегистрироваться"}
-    if(error){msg(error.message);return}
-    if(data.session){me=data.user;await loadProfile()}else msg("Регистрация создана. Подтверди email, затем войди в аккаунт.");
+    msg("Создаём аккаунт…");
+    try{
+      const {data,error}=await client.auth.signUp({email,password,options:{data:{nickname,age_group}}});
+      if(error){msg(authErrorText(error));return}
+      if(data?.user&&data.session){
+        me=data.user;
+        await loadProfile();
+      }else{
+        msg("Заявка на регистрацию обработана. Проверь почту и подтверди адрес, затем войди в аккаунт. Если письмо не пришло, проверь папку «Спам».");
+      }
+    }catch(error){
+      msg(authErrorText(error));
+    }finally{
+      if(submitButton){submitButton.disabled=false;submitButton.textContent="Зарегистрироваться"}
+    }
   });
   el("backendLogout").addEventListener("click",async()=>{await client.auth.signOut();location.reload()});
   el("backendMessageForm").addEventListener("submit",async e=>{
